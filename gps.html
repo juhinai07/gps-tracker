@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Live GPS Tracker</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+        }
+
+        #map {
+            height: 100vh;
+        }
+
+        #panel {
+            position: absolute;
+            z-index: 1000;
+            top: 15px;
+            left: 15px;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 3px 15px rgba(0,0,0,.3);
+        }
+
+        button {
+            padding: 10px 15px;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="panel">
+
+    <b>📍 LIVE GPS TRACKER</b>
+
+    <br><br>
+
+    Status:
+    <span id="status">Ready</span>
+
+    <br><br>
+
+    Latitude:
+    <span id="lat">---</span>
+
+    <br>
+
+    Longitude:
+    <span id="lng">---</span>
+
+    <br>
+
+    Accuracy:
+    <span id="accuracy">---</span>
+
+    <br><br>
+
+    <button onclick="startTracking()">
+        START TRACKING
+    </button>
+
+    <button onclick="stopTracking()">
+        STOP
+    </button>
+
+</div>
+
+<div id="map"></div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+let map = L.map("map").setView(
+    [12.9692, 79.1559],
+    16
+);
+
+L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+        attribution: "© OpenStreetMap contributors"
+    }
+).addTo(map);
+
+
+let marker = null;
+let accuracyCircle = null;
+let routeLine = null;
+
+let route = [];
+
+let watchID = null;
+
+
+// START
+
+function startTracking() {
+
+    if (!navigator.geolocation) {
+
+        alert("GPS is not supported by this browser.");
+
+        return;
+    }
+
+    document.getElementById("status")
+        .innerText = "Finding your location...";
+
+
+    watchID = navigator.geolocation.watchPosition(
+
+        function(position) {
+
+            const lat =
+                position.coords.latitude;
+
+            const lng =
+                position.coords.longitude;
+
+            const accuracy =
+                position.coords.accuracy;
+
+
+            console.log(
+                "LIVE LOCATION:",
+                lat,
+                lng
+            );
+
+
+            // Display coordinates
+
+            document.getElementById("lat")
+                .innerText =
+                lat.toFixed(7);
+
+            document.getElementById("lng")
+                .innerText =
+                lng.toFixed(7);
+
+            document.getElementById("accuracy")
+                .innerText =
+                Math.round(accuracy) + " m";
+
+
+            document.getElementById("status")
+                .innerText =
+                "🟢 LIVE";
+
+
+            const currentLocation =
+                [lat, lng];
+
+
+            // Create marker
+
+            if (marker === null) {
+
+                marker =
+                    L.marker(currentLocation)
+                    .addTo(map)
+                    .bindPopup(
+                        "📍 YOUR LIVE LOCATION"
+                    )
+                    .openPopup();
+
+            } else {
+
+                marker.setLatLng(
+                    currentLocation
+                );
+
+            }
+
+
+            // Accuracy circle
+
+            if (accuracyCircle === null) {
+
+                accuracyCircle =
+                    L.circle(
+                        currentLocation,
+                        {
+                            radius: accuracy,
+                            color: "blue",
+                            fillOpacity: 0.15
+                        }
+                    ).addTo(map);
+
+            } else {
+
+                accuracyCircle
+                    .setLatLng(currentLocation);
+
+                accuracyCircle
+                    .setRadius(accuracy);
+
+            }
+
+
+            // Add route
+
+            route.push(currentLocation);
+
+
+            if (routeLine === null) {
+
+                routeLine =
+                    L.polyline(
+                        route,
+                        {
+                            color: "blue",
+                            weight: 5
+                        }
+                    ).addTo(map);
+
+            } else {
+
+                routeLine
+                    .setLatLngs(route);
+
+            }
+
+
+            // Follow your location
+
+            map.setView(
+                currentLocation,
+                18
+            );
+
+        },
+
+
+        function(error) {
+
+            document.getElementById("status")
+                .innerText =
+                "GPS ERROR";
+
+            if (error.code === 1) {
+
+                alert(
+                    "Location permission was denied."
+                );
+
+            } else if (error.code === 2) {
+
+                alert(
+                    "Your location could not be determined."
+                );
+
+            } else if (error.code === 3) {
+
+                alert(
+                    "GPS request timed out."
+                );
+
+            }
+
+        },
+
+
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 30000
+        }
+
+    );
+
+}
+
+
+// STOP
+
+function stopTracking() {
+
+    if (watchID !== null) {
+
+        navigator.geolocation
+            .clearWatch(watchID);
+
+        watchID = null;
+
+        document.getElementById("status")
+            .innerText =
+            "Stopped";
+    }
+
+}
+
+</script>
+
+</body>
+</html>
